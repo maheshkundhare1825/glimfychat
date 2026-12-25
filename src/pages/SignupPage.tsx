@@ -19,13 +19,13 @@ export function SignupPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !handle.trim() || !email.trim() || password.length < 8) {
-      setNotice('Complete all fields and use a password of at least 8 characters.');
+      setNotice(t.auth.signupValidationError);
       return;
     }
     setNotice(
       appEnv.isSupabaseConfigured
-        ? 'Account creation will be wired to Supabase Auth in Stage 2.'
-        : 'Supabase is not configured yet. Real signup will be enabled in Stage 2 once .env.local is connected.'
+        ? t.auth.signupStage2Notice
+        : t.auth.signupSupabaseMissing
     );
   };
 
@@ -34,7 +34,7 @@ export function SignupPage() {
       <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-5 py-8">
         <Link
           to="/"
-          className="mb-6 inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+          className="mb-4 inline-flex min-h-[44px] w-fit items-center gap-1.5 rounded-xl px-1 text-xs font-semibold text-slate-300 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{t.common.backHome}</span>
@@ -45,18 +45,16 @@ export function SignupPage() {
         </div>
 
         <Card>
-          <h1 className="text-lg font-extrabold text-white">Create your account</h1>
-          <p className="mt-1 text-xs text-slate-300">
-            Join GlimfyChat — built for creators and communities worldwide.
-          </p>
+          <h1 className="text-lg font-extrabold text-white">{t.auth.signupTitle}</h1>
+          <p className="mt-1 text-xs text-slate-300">{t.auth.signupSubtitle}</p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3.5">
             <InputField
               id="signup-name"
-              label="Display name"
+              label={t.auth.displayNameLabel}
               type="text"
               autoComplete="name"
-              placeholder="Your name"
+              placeholder={t.auth.displayNamePlaceholder}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -65,11 +63,11 @@ export function SignupPage() {
             />
             <InputField
               id="signup-handle"
-              label="Username"
+              label={t.auth.usernameLabel}
               type="text"
               autoComplete="username"
-              placeholder="yourhandle"
-              helperText="Letters, numbers, and underscores."
+              placeholder={t.auth.usernamePlaceholder}
+              helperText={t.auth.usernameHelper}
               value={handle}
               onChange={(e) => {
                 setHandle(e.target.value);
@@ -78,10 +76,10 @@ export function SignupPage() {
             />
             <InputField
               id="signup-email"
-              label="Email address"
+              label={t.auth.emailLabel}
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={t.auth.emailPlaceholder}
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -90,10 +88,10 @@ export function SignupPage() {
             />
             <InputField
               id="signup-password"
-              label="Password"
+              label={t.auth.passwordLabel}
               type="password"
               autoComplete="new-password"
-              placeholder="Minimum 8 characters"
+              placeholder={t.auth.newPasswordPlaceholder}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -116,10 +114,13 @@ export function SignupPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-xs text-slate-300">
-            Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-brand-400 hover:text-white">
-              Log in
+          <p className="mt-4 text-center text-xs text-slate-300">
+            {t.auth.alreadyHaveAccount}{' '}
+            <Link
+              to="/login"
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-brand-400 hover:text-white"
+            >
+              {t.auth.loginLink}
             </Link>
           </p>
         </Card>

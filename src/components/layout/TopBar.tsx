@@ -17,7 +17,11 @@ export function TopBar() {
   return (
     <header className="safe-top sticky top-0 z-30 border-b border-white/10 bg-navy-950/90 px-4 pb-3 backdrop-blur-md">
       <div className="flex items-center justify-between gap-2">
-        <Link to="/" aria-label="GlimfyChat Home" className="rounded-xl">
+        <Link
+          to="/"
+          aria-label="GlimfyChat Home"
+          className="inline-flex min-h-[44px] items-center rounded-xl"
+        >
           <BrandLogo size="sm" />
         </Link>
 
@@ -26,7 +30,7 @@ export function TopBar() {
             type="button"
             onClick={cycleLocale}
             aria-label="Switch display language"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-navy-900 px-2.5 text-xs font-semibold text-slate-200 transition hover:border-brand-400 hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-navy-900 px-3 text-xs font-semibold text-slate-200 transition hover:border-brand-400 hover:text-white"
           >
             <Globe className="h-3.5 w-3.5 text-brand-400" aria-hidden="true" />
             <span>{LOCALE_LABELS[locale]}</span>
@@ -34,7 +38,7 @@ export function TopBar() {
 
           <Link
             to="/login"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-brand-600/20 px-3 text-xs font-semibold text-brand-400 ring-1 ring-brand-500/40 transition hover:bg-brand-600/30 hover:text-white"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-brand-600/20 px-3.5 text-xs font-semibold text-brand-400 ring-1 ring-brand-500/40 transition hover:bg-brand-600/30 hover:text-white"
           >
             <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.common.signIn}</span>

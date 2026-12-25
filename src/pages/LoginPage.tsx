@@ -17,13 +17,13 @@ export function LoginPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password.trim()) {
-      setError('Please enter both your email address and password.');
+      setError(t.auth.loginEmptyError);
       return;
     }
     setError(
       appEnv.isSupabaseConfigured
-        ? 'Authentication handlers will be wired in Stage 2.'
-        : 'Supabase environment variables are not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local during Stage 2.'
+        ? t.auth.loginStage2Notice
+        : t.auth.loginSupabaseMissing
     );
   };
 
@@ -32,7 +32,7 @@ export function LoginPage() {
       <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-5 py-8">
         <Link
           to="/"
-          className="mb-6 inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+          className="mb-4 inline-flex min-h-[44px] w-fit items-center gap-1.5 rounded-xl px-1 text-xs font-semibold text-slate-300 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{t.common.backHome}</span>
@@ -43,18 +43,16 @@ export function LoginPage() {
         </div>
 
         <Card>
-          <h1 className="text-lg font-extrabold text-white">Log in to GlimfyChat</h1>
-          <p className="mt-1 text-xs text-slate-300">
-            Welcome back. Sign in to connect with your communities.
-          </p>
+          <h1 className="text-lg font-extrabold text-white">{t.auth.loginTitle}</h1>
+          <p className="mt-1 text-xs text-slate-300">{t.auth.loginSubtitle}</p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
             <InputField
               id="login-email"
-              label="Email address"
+              label={t.auth.emailLabel}
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={t.auth.emailPlaceholder}
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -63,10 +61,10 @@ export function LoginPage() {
             />
             <InputField
               id="login-password"
-              label="Password"
+              label={t.auth.passwordLabel}
               type="password"
               autoComplete="current-password"
-              placeholder="Enter your password"
+              placeholder={t.auth.passwordPlaceholder}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -89,10 +87,13 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-xs text-slate-300">
-            New to GlimfyChat?{' '}
-            <Link to="/signup" className="font-semibold text-brand-400 hover:text-white">
-              Create an account
+          <p className="mt-4 text-center text-xs text-slate-300">
+            {t.auth.newToApp}{' '}
+            <Link
+              to="/signup"
+              className="inline-flex min-h-[44px] items-center px-1 font-semibold text-brand-400 hover:text-white"
+            >
+              {t.auth.createAccountLink}
             </Link>
           </p>
         </Card>

@@ -1,13 +1,46 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
-import { HomePage } from '@/pages/HomePage';
-import { ExplorePage } from '@/pages/ExplorePage';
-import { CreatePage } from '@/pages/CreatePage';
-import { RoomsPage } from '@/pages/RoomsPage';
-import { ProfilePage } from '@/pages/ProfilePage';
-import { LoginPage } from '@/pages/LoginPage';
-import { SignupPage } from '@/pages/SignupPage';
-import { NotFoundPage } from '@/pages/NotFoundPage';
+import { LoadingState } from '@/components/ui/LoadingState';
+
+const HomePage = lazy(() =>
+  import('@/pages/HomePage').then((m) => ({ default: m.HomePage }))
+);
+const ExplorePage = lazy(() =>
+  import('@/pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
+);
+const CreatePage = lazy(() =>
+  import('@/pages/CreatePage').then((m) => ({ default: m.CreatePage }))
+);
+const RoomsPage = lazy(() =>
+  import('@/pages/RoomsPage').then((m) => ({ default: m.RoomsPage }))
+);
+const ProfilePage = lazy(() =>
+  import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const LoginPage = lazy(() =>
+  import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const SignupPage = lazy(() =>
+  import('@/pages/SignupPage').then((m) => ({ default: m.SignupPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
+
+function withStandaloneSuspense(node: ReactNode) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex min-h-[100dvh] max-w-md items-center justify-center bg-navy-950 p-5">
+          <LoadingState label="Loading GlimfyChat..." />
+        </div>
+      }
+    >
+      {node}
+    </Suspense>
+  );
+}
 
 export const router = createBrowserRouter([
   {
@@ -21,7 +54,7 @@ export const router = createBrowserRouter([
       { path: 'profile', element: <ProfilePage /> },
     ],
   },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/signup', element: <SignupPage /> },
-  { path: '*', element: <NotFoundPage /> },
+  { path: '/login', element: withStandaloneSuspense(<LoginPage />) },
+  { path: '/signup', element: withStandaloneSuspense(<SignupPage />) },
+  { path: '*', element: withStandaloneSuspense(<NotFoundPage />) },
 ]);

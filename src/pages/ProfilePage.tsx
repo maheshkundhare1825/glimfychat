@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Database, UserRound } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { getButtonClasses } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StageBadge } from '@/components/ui/StageBadge';
 import { appEnv } from '@/lib/env';
@@ -23,15 +23,17 @@ export function ProfilePage() {
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <Link to="/login">
-            <Button variant="primary" fullWidth>
-              {t.common.signIn}
-            </Button>
+          <Link
+            to="/login"
+            className={getButtonClasses({ variant: 'primary', fullWidth: true })}
+          >
+            {t.common.signIn}
           </Link>
-          <Link to="/signup">
-            <Button variant="secondary" fullWidth>
-              {t.common.signUp}
-            </Button>
+          <Link
+            to="/signup"
+            className={getButtonClasses({ variant: 'secondary', fullWidth: true })}
+          >
+            {t.common.signUp}
           </Link>
         </div>
       </Card>
