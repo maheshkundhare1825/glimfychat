@@ -1,0 +1,17 @@
+import { Outlet } from 'react-router-dom';
+import { TopBar } from './TopBar';
+import { BottomNav } from './BottomNav';
+
+export function AppShell() {
+  return (
+    <div className="min-h-[100dvh] bg-navy-950">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col border-x border-white/5 bg-navy-950 shadow-2xl">
+        <TopBar />
+        <main className="flex-1 px-4 pb-24 pt-4">
+          <Outlet />
+        </main>
+        <BottomNav />
+      </div>
+    </div>
+  );
+}
