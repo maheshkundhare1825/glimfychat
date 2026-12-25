@@ -1,0 +1,19 @@
+name: Unpack Stage 1
+on: [push]
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if [ -f glimfychat-stage1-foundation.zip ]; then
+            unzip -o glimfychat-stage1-foundation.zip
+            rm -f glimfychat-stage1-foundation.zip .github/workflows/unpack.yml
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Stage 1: GlimfyChat foundation"
+            git push
+          fi
