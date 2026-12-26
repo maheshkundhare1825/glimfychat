@@ -196,6 +196,19 @@ export interface TranslationSet {
     noOwnPosts: string;
     justNow: string;
   };
+  follow: {
+    follow: string;
+    following: string;
+    unfollow: string;
+    updating: string;
+    loginToFollow: string;
+    followerSingular: string;
+    followerPlural: string;
+    followingCountLabel: string;
+    followError: string;
+    unfollowError: string;
+    selfFollowError: string;
+  };
   notFound: {
     title: string;
     message: string;
@@ -398,6 +411,19 @@ export const translations: Record<Locale, TranslationSet> = {
       noOwnPosts: 'You have not published any posts yet.',
       justNow: 'Just now',
     },
+    follow: {
+      follow: 'Follow',
+      following: 'Following',
+      unfollow: 'Unfollow',
+      updating: 'Updating...',
+      loginToFollow: 'Log in to follow',
+      followerSingular: 'follower',
+      followerPlural: 'followers',
+      followingCountLabel: 'following',
+      followError: 'Could not follow this creator right now. Please try again.',
+      unfollowError: 'Could not unfollow this creator right now. Please try again.',
+      selfFollowError: 'You cannot follow your own profile.',
+    },
     notFound: {
       title: 'Page not found',
       message: 'The GlimfyChat page you requested does not exist.',
@@ -598,6 +624,19 @@ export const translations: Record<Locale, TranslationSet> = {
       noOwnPosts: 'आपने अभी तक कोई पोस्ट पब्लिश नहीं की है।',
       justNow: 'अभी-अभी',
     },
+    follow: {
+      follow: 'फ़ॉलो',
+      following: 'फ़ॉलोइंग',
+      unfollow: 'अनफ़ॉलो',
+      updating: 'अपडेट हो रहा है...',
+      loginToFollow: 'फ़ॉलो करने के लिए लॉग इन करें',
+      followerSingular: 'फ़ॉलोअर',
+      followerPlural: 'फ़ॉलोअर्स',
+      followingCountLabel: 'फ़ॉलोइंग',
+      followError: 'अभी इस क्रिएटर को फ़ॉलो नहीं किया जा सका। कृपया फिर से कोशिश करें।',
+      unfollowError: 'अभी इस क्रिएटर को अनफ़ॉलो नहीं किया जा सका। कृपया फिर से कोशिश करें।',
+      selfFollowError: 'आप अपनी खुद की प्रोफ़ाइल को फ़ॉलो नहीं कर सकते।',
+    },
     notFound: {
       title: 'पेज नहीं मिला',
       message: 'आपने जो GlimfyChat पेज मांगा है वह उपलब्ध नहीं है।',
@@ -797,6 +836,19 @@ export const translations: Record<Locale, TranslationSet> = {
       myPostsTitle: 'तुमच्या पोस्ट्स',
       noOwnPosts: 'तुम्ही अजून कोणतीही पोस्ट पब्लिश केलेली नाही.',
       justNow: 'आत्ताच',
+    },
+    follow: {
+      follow: 'फॉलो करा',
+      following: 'फॉलोइंग',
+      unfollow: 'अनफॉलो करा',
+      updating: 'अपडेट होत आहे...',
+      loginToFollow: 'फॉलो करण्यासाठी लॉग इन करा',
+      followerSingular: 'फॉलोअर',
+      followerPlural: 'फॉलोअर्स',
+      followingCountLabel: 'फॉलोइंग',
+      followError: 'सध्या या क्रिएटरला फॉलो करता आले नाही. कृपया पुन्हा प्रयत्न करा.',
+      unfollowError: 'सध्या या क्रिएटरला अनफॉलो करता आले नाही. कृपया पुन्हा प्रयत्न करा.',
+      selfFollowError: 'तुम्ही स्वतःच्या प्रोफाईलला फॉलो करू शकत नाही.',
     },
     notFound: {
       title: 'पेज सापडले नाही',

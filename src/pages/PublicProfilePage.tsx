@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, FileText, Pencil, UserRoundX } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  FileText,
+  Pencil,
+  UserRoundX,
+  Users,
+} from 'lucide-react';
 import { Button, getButtonClasses } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,13 +20,30 @@ import {
   fetchPublicProfile,
   type ExploreErrorCode,
 } from '@/features/explore/exploreService';
+import { FollowButton } from '@/features/follow/FollowButton';
+import {
+  applyOptimisticFollowToggle,
+  canToggleFollow,
+  createEmptyFollowSummary,
+  createPerTargetLock,
+} from '@/features/follow/followHelpers';
+import {
+  fetchFollowSummaries,
+  followCreator,
+  unfollowCreator,
+} from '@/features/follow/followService';
 import { PostCard } from '@/features/feed/PostCard';
 import {
   FEED_PAGE_SIZE,
   fetchCommunityFeed,
   type FeedErrorCode,
 } from '@/features/feed/postService';
-import type { CompositeCursor, FeedPost, PublicCreator } from '@/types/database';
+import type {
+  CompositeCursor,
+  FeedPost,
+  FollowSummary,
+  PublicCreator,
+} from '@/types/database';
 
 function formatJoinedDate(isoDate: string): string {
   const parsed = Date.parse(isoDate);
@@ -40,6 +64,10 @@ export function PublicProfilePage() {
   const [profileNotFound, setProfileNotFound] = useState(false);
   const [profileError, setProfileError] = useState('');
 
+  const [followSummary, setFollowSummary] = useState<FollowSummary | null>(null);
+  const [isPendingFollow, setIsPendingFollow] = useState(false);
+  const [followError, setFollowError] = useState('');
+
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [postsCursor, setPostsCursor] = useState<CompositeCursor | null>(null);
   const [hasMorePosts, setHasMorePosts] = useState(false);
@@ -51,6 +79,10 @@ export function PublicProfilePage() {
   const profileGuardRef = useRef(createRequestSequenceGuard());
   const postsGuardRef = useRef(createRequestSequenceGuard());
   const loadMorePostsGuardRef = useRef(createRequestSequenceGuard());
+  const followSummaryGuardRef = useRef(createRequestSequenceGuard());
+  const followLockRef = useRef(createPerTargetLock());
+  const creatorIdRef = useRef<string | null>(null);
+  const prevAuthUserIdRef = useRef<string | null>(user?.id ?? null);
 
   const mapExploreError = useCallback(
     (code: ExploreErrorCode | null): string => {
@@ -76,17 +108,53 @@ export function PublicProfilePage() {
     [t]
   );
 
-  // Invalidate all in-flight profile/posts requests on unmount
+  // Invalidate all in-flight profile/posts/follow requests on unmount
   useEffect(() => {
     const profileGuard = profileGuardRef.current;
     const postsGuard = postsGuardRef.current;
     const loadMorePostsGuard = loadMorePostsGuardRef.current;
+    const followSummaryGuard = followSummaryGuardRef.current;
+    const followLock = followLockRef.current;
     return () => {
       profileGuard.invalidate();
       postsGuard.invalidate();
       loadMorePostsGuard.invalidate();
+      followSummaryGuard.invalidate();
+      followLock.clear();
     };
   }, []);
+
+  const loadFollowSummary = useCallback(
+    async (
+      profileId: string,
+      expectedProfileToken: number,
+      options: { ignoreLock?: boolean } = {}
+    ) => {
+      if (!appEnv.isSupabaseConfigured) return;
+
+      const summaryToken = followSummaryGuardRef.current.next();
+      const result = await fetchFollowSummaries([profileId]);
+
+      if (
+        !profileGuardRef.current.isCurrent(expectedProfileToken) ||
+        !followSummaryGuardRef.current.isCurrent(summaryToken)
+      ) {
+        return;
+      }
+
+      // Never overwrite an active optimistic follow toggle with a stale background fetch
+      if (!options.ignoreLock && followLockRef.current.isLocked(profileId)) {
+        return;
+      }
+
+      if (!result.errorCode) {
+        setFollowSummary(
+          result.summaries[profileId] ?? createEmptyFollowSummary(profileId)
+        );
+      }
+    },
+    []
+  );
 
   const loadCreatorPosts = useCallback(
     async (authorId: string, expectedProfileToken: number) => {
@@ -136,11 +204,15 @@ export function PublicProfilePage() {
 
   const loadProfile = useCallback(async () => {
     const profileToken = profileGuardRef.current.next();
-    // Invalidate any in-flight posts and Load More requests from a previous username
+    // Invalidate any in-flight posts, Load More, and follow summary requests from a previous username
     postsGuardRef.current.invalidate();
     loadMorePostsGuardRef.current.invalidate();
+    followSummaryGuardRef.current.invalidate();
     setIsLoadingPosts(false);
     setIsLoadingMorePosts(false);
+    setIsPendingFollow(false);
+    setFollowError('');
+    setFollowSummary(null);
 
     if (!appEnv.isSupabaseConfigured) {
       setCreator(null);
@@ -153,6 +225,7 @@ export function PublicProfilePage() {
     setIsLoadingProfile(true);
     setProfileNotFound(false);
     setProfileError('');
+    creatorIdRef.current = null;
     setCreator(null);
     setPosts([]);
     setPostsCursor(null);
@@ -172,18 +245,118 @@ export function PublicProfilePage() {
         return;
       }
 
+      creatorIdRef.current = result.creator.id;
       setCreator(result.creator);
+      setFollowSummary(createEmptyFollowSummary(result.creator.id));
+      void loadFollowSummary(result.creator.id, profileToken);
       void loadCreatorPosts(result.creator.id, profileToken);
     } finally {
       if (profileGuardRef.current.isCurrent(profileToken)) {
         setIsLoadingProfile(false);
       }
     }
-  }, [username, t.explore.supabaseMissing, mapExploreError, loadCreatorPosts]);
+  }, [
+    username,
+    t.explore.supabaseMissing,
+    mapExploreError,
+    loadFollowSummary,
+    loadCreatorPosts,
+  ]);
 
   useEffect(() => {
     void loadProfile();
   }, [loadProfile]);
+
+  // Refresh viewer follow status ONLY when auth user actually changes while viewing a creator
+  useEffect(() => {
+    const nextAuthUserId = user?.id ?? null;
+    if (prevAuthUserIdRef.current === nextAuthUserId) {
+      return;
+    }
+    prevAuthUserIdRef.current = nextAuthUserId;
+    const activeCreatorId = creatorIdRef.current;
+    if (!activeCreatorId) return;
+    void loadFollowSummary(activeCreatorId, profileGuardRef.current.current());
+  }, [user?.id, loadFollowSummary]);
+
+  const handleToggleFollow = async () => {
+    if (!creator) return;
+    const check = canToggleFollow(user?.id, creator.id);
+    if (!check.allowed) {
+      if (check.reason === 'self') {
+        setFollowError(t.follow.selfFollowError);
+      }
+      return;
+    }
+
+    if (!followLockRef.current.acquire(creator.id)) {
+      return;
+    }
+
+    const expectedProfileToken = profileGuardRef.current.current();
+    const previous = followSummary ?? createEmptyFollowSummary(creator.id);
+    const nextFollowing = !previous.is_following;
+    const optimistic = applyOptimisticFollowToggle(previous, nextFollowing);
+
+    setFollowError('');
+    setIsPendingFollow(true);
+    setFollowSummary(optimistic);
+
+    try {
+      if (nextFollowing) {
+        const res = await followCreator({
+          followerId: user!.id,
+          targetId: creator.id,
+        });
+
+        if (!profileGuardRef.current.isCurrent(expectedProfileToken)) {
+          return;
+        }
+
+        if (!res.ok) {
+          setFollowSummary(previous);
+          setFollowError(
+            res.errorCode === 'self_follow'
+              ? t.follow.selfFollowError
+              : t.follow.followError
+          );
+          return;
+        }
+
+        if (res.alreadyExisted) {
+          await loadFollowSummary(creator.id, expectedProfileToken, {
+            ignoreLock: true,
+          });
+        }
+      } else {
+        const res = await unfollowCreator({
+          followerId: user!.id,
+          targetId: creator.id,
+        });
+
+        if (!profileGuardRef.current.isCurrent(expectedProfileToken)) {
+          return;
+        }
+
+        if (!res.ok) {
+          setFollowSummary(previous);
+          setFollowError(t.follow.unfollowError);
+          return;
+        }
+
+        if (res.affectedRows === 0) {
+          await loadFollowSummary(creator.id, expectedProfileToken, {
+            ignoreLock: true,
+          });
+        }
+      }
+    } finally {
+      followLockRef.current.release(creator.id);
+      if (profileGuardRef.current.isCurrent(expectedProfileToken)) {
+        setIsPendingFollow(false);
+      }
+    }
+  };
 
   const handleLoadMorePosts = async () => {
     if (!creator || !hasMorePosts || !postsCursor || isLoadingMorePosts) return;
@@ -233,6 +406,14 @@ export function PublicProfilePage() {
   const joinedLabel = creator ? formatJoinedDate(creator.created_at) : '';
   const postsUnit =
     creator?.posts_count === 1 ? t.explore.postSingular : t.explore.postPlural;
+
+  const activeSummary = creator
+    ? followSummary ?? createEmptyFollowSummary(creator.id)
+    : null;
+  const followerUnit =
+    activeSummary?.followers_count === 1
+      ? t.follow.followerSingular
+      : t.follow.followerPlural;
 
   return (
     <div className="space-y-4">
@@ -312,6 +493,24 @@ export function PublicProfilePage() {
                     </span>
                   </span>
 
+                  {activeSummary && (
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+                        <Users className="h-3 w-3 text-brand-400" aria-hidden="true" />
+                        <span>
+                          {activeSummary.followers_count} {followerUnit}
+                        </span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+                        <span>
+                          {activeSummary.following_count}{' '}
+                          {t.follow.followingCountLabel}
+                        </span>
+                      </span>
+                    </>
+                  )}
+
                   {joinedLabel && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
                       <Calendar className="h-3 w-3 text-brand-400" aria-hidden="true" />
@@ -330,7 +529,16 @@ export function PublicProfilePage() {
               )}
             </p>
 
-            {isOwnProfile && (
+            {followError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-100"
+              >
+                {followError}
+              </div>
+            )}
+
+            {isOwnProfile ? (
               <div className="pt-1">
                 <Link
                   to="/profile"
@@ -339,6 +547,19 @@ export function PublicProfilePage() {
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   <span>{t.explore.manageOwnProfile}</span>
                 </Link>
+              </div>
+            ) : (
+              <div className="pt-1">
+                <FollowButton
+                  targetUsername={creator.username}
+                  isFollowing={Boolean(activeSummary?.is_following)}
+                  isOwnProfile={false}
+                  isAuthenticated={Boolean(user)}
+                  isPending={isPendingFollow}
+                  size="md"
+                  fullWidth
+                  onToggle={() => void handleToggleFollow()}
+                />
               </div>
             )}
           </Card>

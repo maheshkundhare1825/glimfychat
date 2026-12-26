@@ -31,6 +31,13 @@ export interface PublicCreator {
   created_at: string;
 }
 
+export interface FollowSummary {
+  profile_id: string;
+  followers_count: number;
+  following_count: number;
+  is_following: boolean;
+}
+
 export interface ProfileUpdateInput {
   username: string;
   display_name: string;
@@ -157,6 +164,19 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      user_follows: {
+        Row: {
+          follower_id: string;
+          following_id: string;
+          created_at: string;
+        };
+        Insert: {
+          follower_id: string;
+          following_id: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -234,6 +254,17 @@ export interface Database {
           bio: string;
           posts_count: number;
           created_at: string;
+        }[];
+      };
+      get_follow_summaries: {
+        Args: {
+          p_profile_ids: string[];
+        };
+        Returns: {
+          profile_id: string;
+          followers_count: number | string;
+          following_count: number | string;
+          is_following: boolean;
         }[];
       };
     };

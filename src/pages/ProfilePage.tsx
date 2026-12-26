@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Database, Globe, LogOut, Mail, Pencil, PenSquare, UserRound } from 'lucide-react';
+import {
+  Database,
+  Globe,
+  LogOut,
+  Mail,
+  Pencil,
+  PenSquare,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { Button, getButtonClasses } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -9,6 +18,9 @@ import { appEnv } from '@/lib/env';
 import { useI18n } from '@/i18n/I18nContext';
 import { LOCALE_LABELS } from '@/i18n/translations';
 import { useAuth } from '@/features/auth/AuthContext';
+import { createRequestSequenceGuard } from '@/features/explore/exploreHelpers';
+import { createEmptyFollowSummary } from '@/features/follow/followHelpers';
+import { fetchFollowSummaries } from '@/features/follow/followService';
 import { EditProfileForm } from '@/features/profile/EditProfileForm';
 import { PostCard } from '@/features/feed/PostCard';
 import {
@@ -16,7 +28,7 @@ import {
   fetchCommunityFeed,
   type FeedErrorCode,
 } from '@/features/feed/postService';
-import type { CompositeCursor, FeedPost } from '@/types/database';
+import type { CompositeCursor, FeedPost, FollowSummary } from '@/types/database';
 
 export function ProfilePage() {
   const { t } = useI18n();
@@ -33,6 +45,8 @@ export function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
+  const [followSummary, setFollowSummary] = useState<FollowSummary | null>(null);
+
   const [myPosts, setMyPosts] = useState<FeedPost[]>([]);
   const [postsCursor, setPostsCursor] = useState<CompositeCursor | null>(null);
   const [hasMorePosts, setHasMorePosts] = useState(false);
@@ -40,6 +54,15 @@ export function ProfilePage() {
   const [isLoadingMorePosts, setIsLoadingMorePosts] = useState(false);
   const [postsError, setPostsError] = useState('');
   const [loadMorePostsError, setLoadMorePostsError] = useState('');
+
+  const followSummaryGuardRef = useRef(createRequestSequenceGuard());
+
+  useEffect(() => {
+    const guard = followSummaryGuardRef.current;
+    return () => {
+      guard.invalidate();
+    };
+  }, []);
 
   const mapPostsError = useCallback(
     (code: FeedErrorCode | null): string => {
@@ -56,6 +79,24 @@ export function ProfilePage() {
     },
     [t]
   );
+
+  const loadOwnFollowSummary = useCallback(async () => {
+    const token = followSummaryGuardRef.current.next();
+    if (!user || !appEnv.isSupabaseConfigured) {
+      setFollowSummary(null);
+      return;
+    }
+
+    const result = await fetchFollowSummaries([user.id]);
+    if (!followSummaryGuardRef.current.isCurrent(token)) {
+      return;
+    }
+    if (!result.errorCode) {
+      setFollowSummary(
+        result.summaries[user.id] ?? createEmptyFollowSummary(user.id)
+      );
+    }
+  }, [user]);
 
   const loadOwnPosts = useCallback(async () => {
     if (!user || !appEnv.isSupabaseConfigured) {
@@ -86,7 +127,8 @@ export function ProfilePage() {
 
   useEffect(() => {
     void loadOwnPosts();
-  }, [loadOwnPosts]);
+    void loadOwnFollowSummary();
+  }, [loadOwnPosts, loadOwnFollowSummary]);
 
   const handleLoadMoreOwnPosts = async () => {
     if (!user || !hasMorePosts || !postsCursor || isLoadingMorePosts) return;
@@ -127,6 +169,13 @@ export function ProfilePage() {
       </div>
     );
   }
+
+  const ownFollowersCount = followSummary?.followers_count ?? 0;
+  const ownFollowingCount = followSummary?.following_count ?? 0;
+  const ownFollowerUnit =
+    ownFollowersCount === 1
+      ? t.follow.followerSingular
+      : t.follow.followerPlural;
 
   return (
     <div className="space-y-4">
@@ -173,10 +222,25 @@ export function ProfilePage() {
                       <p className="truncate text-xs font-semibold text-brand-400">
                         @{profile.username}
                       </p>
-                      <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
-                        <Globe className="h-3 w-3 text-brand-400" aria-hidden="true" />
-                        <span>
-                          {t.profile.languageLabel}: {LOCALE_LABELS[profile.preferred_locale]}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                          <Globe className="h-3 w-3 text-brand-400" aria-hidden="true" />
+                          <span>
+                            {t.profile.languageLabel}: {LOCALE_LABELS[profile.preferred_locale]}
+                          </span>
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                          <Users className="h-3 w-3 text-brand-400" aria-hidden="true" />
+                          <span>
+                            {ownFollowersCount} {ownFollowerUnit}
+                          </span>
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-navy-950/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                          <span>
+                            {ownFollowingCount} {t.follow.followingCountLabel}
+                          </span>
                         </span>
                       </div>
                     </div>

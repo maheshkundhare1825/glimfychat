@@ -20,7 +20,23 @@ import {
   searchCreators,
   type ExploreErrorCode,
 } from '@/features/explore/exploreService';
-import type { CompositeCursor, PublicCreator } from '@/types/database';
+import { FollowButton } from '@/features/follow/FollowButton';
+import {
+  applyOptimisticFollowToggle,
+  canToggleFollow,
+  createEmptyFollowSummary,
+  createPerTargetLock,
+} from '@/features/follow/followHelpers';
+import {
+  fetchFollowSummaries,
+  followCreator,
+  unfollowCreator,
+} from '@/features/follow/followService';
+import type {
+  CompositeCursor,
+  FollowSummary,
+  PublicCreator,
+} from '@/types/database';
 
 export function ExplorePage() {
   const { t } = useI18n();
@@ -36,8 +52,17 @@ export function ExplorePage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [loadMoreError, setLoadMoreError] = useState('');
 
+  const [followSummaries, setFollowSummaries] = useState<
+    Record<string, FollowSummary>
+  >({});
+  const [pendingFollowIds, setPendingFollowIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [followError, setFollowError] = useState('');
+
   const searchGuardRef = useRef(createRequestSequenceGuard());
   const loadMoreGuardRef = useRef(createRequestSequenceGuard());
+  const followLockRef = useRef(createPerTargetLock());
 
   const mapError = useCallback(
     (code: ExploreErrorCode | null): string => {
@@ -59,9 +84,11 @@ export function ExplorePage() {
   useEffect(() => {
     const searchGuard = searchGuardRef.current;
     const loadMoreGuard = loadMoreGuardRef.current;
+    const followLock = followLockRef.current;
     return () => {
       searchGuard.invalidate();
       loadMoreGuard.invalidate();
+      followLock.clear();
     };
   }, []);
 
@@ -73,19 +100,55 @@ export function ExplorePage() {
     return () => window.clearTimeout(timer);
   }, [queryInput]);
 
+  const loadFollowSummaries = useCallback(
+    async (profileIds: string[], expectedSearchToken: number) => {
+      if (profileIds.length === 0) {
+        return;
+      }
+
+      const result = await fetchFollowSummaries(profileIds);
+
+      // Discard stale summaries if a newer search/refresh or unmount occurred.
+      // Page 1 and Load More share the same active search token so they never cancel each other.
+      if (!searchGuardRef.current.isCurrent(expectedSearchToken)) {
+        return;
+      }
+
+      if (result.errorCode) {
+        return;
+      }
+
+      setFollowSummaries((prev) => {
+        const next: Record<string, FollowSummary> = { ...prev };
+        for (const [id, summary] of Object.entries(result.summaries)) {
+          // Never clobber an active optimistic toggle in flight for this creator
+          if (followLockRef.current.isLocked(id) && prev[id]) {
+            next[id] = prev[id];
+          } else {
+            next[id] = summary;
+          }
+        }
+        return next;
+      });
+    },
+    []
+  );
+
   const loadCreators = useCallback(
     async (activeQuery: string) => {
       const searchToken = searchGuardRef.current.next();
-      // Cancel any pending Load More request and reset its loading flag immediately
+      // Cancel any pending Load More requests immediately (searchToken invalidates prior summaries)
       loadMoreGuardRef.current.invalidate();
       setIsLoadingMore(false);
 
       if (!appEnv.isSupabaseConfigured) {
         setCreators([]);
+        setFollowSummaries({});
         setCursor(null);
         setHasMore(false);
         setErrorMessage('');
         setLoadMoreError('');
+        setFollowError('');
         setIsLoading(false);
         return;
       }
@@ -93,6 +156,7 @@ export function ExplorePage() {
       setIsLoading(true);
       setErrorMessage('');
       setLoadMoreError('');
+      setFollowError('');
 
       try {
         const result = await searchCreators({
@@ -107,12 +171,18 @@ export function ExplorePage() {
         if (result.errorCode) {
           setErrorMessage(mapError(result.errorCode));
           setCreators([]);
+          setFollowSummaries({});
           setCursor(null);
           setHasMore(false);
         } else {
           setCreators(result.creators);
+          setFollowSummaries({});
           setCursor(result.nextCursor);
           setHasMore(result.hasMore);
+          void loadFollowSummaries(
+            result.creators.map((c) => c.id),
+            searchToken
+          );
         }
       } finally {
         if (searchGuardRef.current.isCurrent(searchToken)) {
@@ -120,10 +190,10 @@ export function ExplorePage() {
         }
       }
     },
-    [mapError]
+    [mapError, loadFollowSummaries]
   );
 
-  // Re-run search when debounced query or auth user changes (for self-exclusion)
+  // Re-run search when debounced query or auth user changes (for self-exclusion & follow status)
   useEffect(() => {
     void loadCreators(debouncedQuery);
   }, [debouncedQuery, user?.id, loadCreators]);
@@ -156,11 +226,115 @@ export function ExplorePage() {
         setCreators((prev) => mergeUniqueCreators(prev, result.creators));
         setCursor(result.nextCursor);
         setHasMore(result.hasMore);
+        void loadFollowSummaries(
+          result.creators.map((c) => c.id),
+          activeSearchToken
+        );
       }
     } finally {
       if (loadMoreGuardRef.current.isCurrent(loadMoreToken)) {
         setIsLoadingMore(false);
       }
+    }
+  };
+
+  const handleToggleFollow = async (creator: PublicCreator) => {
+    const check = canToggleFollow(user?.id, creator.id);
+    if (!check.allowed) {
+      if (check.reason === 'self') {
+        setFollowError(t.follow.selfFollowError);
+      }
+      return;
+    }
+
+    if (!followLockRef.current.acquire(creator.id)) {
+      return;
+    }
+
+    const activeSearchToken = searchGuardRef.current.current();
+    const previous =
+      followSummaries[creator.id] ?? createEmptyFollowSummary(creator.id);
+    const nextFollowing = !previous.is_following;
+    const optimistic = applyOptimisticFollowToggle(previous, nextFollowing);
+
+    setFollowError('');
+    setPendingFollowIds((prev) => ({ ...prev, [creator.id]: true }));
+    setFollowSummaries((prev) => ({ ...prev, [creator.id]: optimistic }));
+
+    try {
+      if (nextFollowing) {
+        const res = await followCreator({
+          followerId: user!.id,
+          targetId: creator.id,
+        });
+
+        if (!searchGuardRef.current.isCurrent(activeSearchToken)) {
+          return;
+        }
+
+        if (!res.ok) {
+          setFollowSummaries((prev) => ({ ...prev, [creator.id]: previous }));
+          setFollowError(
+            res.errorCode === 'self_follow'
+              ? t.follow.selfFollowError
+              : t.follow.followError
+          );
+          return;
+        }
+
+        // If 23505 duplicate follow occurred, reconcile authoritative counts from DB
+        if (res.alreadyExisted) {
+          const synced = await fetchFollowSummaries([creator.id]);
+          if (
+            searchGuardRef.current.isCurrent(activeSearchToken) &&
+            !synced.errorCode &&
+            synced.summaries[creator.id]
+          ) {
+            setFollowSummaries((prev) => ({
+              ...prev,
+              [creator.id]: synced.summaries[creator.id],
+            }));
+          }
+        }
+      } else {
+        const res = await unfollowCreator({
+          followerId: user!.id,
+          targetId: creator.id,
+        });
+
+        if (!searchGuardRef.current.isCurrent(activeSearchToken)) {
+          return;
+        }
+
+        if (!res.ok) {
+          setFollowSummaries((prev) => ({ ...prev, [creator.id]: previous }));
+          setFollowError(t.follow.unfollowError);
+          return;
+        }
+
+        // If 0 rows were affected (e.g., already unfollowed elsewhere), reconcile counts from DB
+        if (res.affectedRows === 0) {
+          const synced = await fetchFollowSummaries([creator.id]);
+          if (
+            searchGuardRef.current.isCurrent(activeSearchToken) &&
+            !synced.errorCode &&
+            synced.summaries[creator.id]
+          ) {
+            setFollowSummaries((prev) => ({
+              ...prev,
+              [creator.id]: synced.summaries[creator.id],
+            }));
+          }
+        }
+      }
+    } finally {
+      followLockRef.current.release(creator.id);
+      setPendingFollowIds((prev) => {
+        if (!prev[creator.id]) return prev;
+        const next = { ...prev };
+        delete next[creator.id];
+        return next;
+      });
     }
   };
 
@@ -212,6 +386,25 @@ export function ExplorePage() {
         </div>
         <p className="px-1 text-[11px] text-slate-400">{t.explore.searchHint}</p>
       </div>
+
+      {followError && (
+        <Card className="border-rose-500/35 bg-rose-500/10 py-2.5">
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 text-xs text-rose-100"
+          >
+            <span>{followError}</span>
+            <button
+              type="button"
+              onClick={() => setFollowError('')}
+              aria-label={t.common.cancel}
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-rose-200 hover:bg-white/10"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </Card>
+      )}
 
       {!appEnv.isSupabaseConfigured ? (
         <Card className="text-center text-xs text-slate-300">
@@ -290,9 +483,38 @@ export function ExplorePage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {creators.map((creator) => (
-                <CreatorCard key={creator.id} creator={creator} />
-              ))}
+              {creators.map((creator) => {
+                const summary =
+                  followSummaries[creator.id] ??
+                  createEmptyFollowSummary(creator.id);
+                const followerUnit =
+                  summary.followers_count === 1
+                    ? t.follow.followerSingular
+                    : t.follow.followerPlural;
+
+                return (
+                  <CreatorCard
+                    key={creator.id}
+                    creator={creator}
+                    actionSlot={
+                      <div className="flex flex-col items-end gap-1">
+                        <FollowButton
+                          targetUsername={creator.username}
+                          isFollowing={summary.is_following}
+                          isOwnProfile={Boolean(user && user.id === creator.id)}
+                          isAuthenticated={Boolean(user)}
+                          isPending={Boolean(pendingFollowIds[creator.id])}
+                          size="sm"
+                          onToggle={() => void handleToggleFollow(creator)}
+                        />
+                        <span className="text-[10px] font-medium text-slate-400">
+                          {summary.followers_count} {followerUnit}
+                        </span>
+                      </div>
+                    }
+                  />
+                );
+              })}
 
               {loadMoreError && (
                 <Card className="border-rose-500/35 bg-rose-500/10">
