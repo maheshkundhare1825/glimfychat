@@ -38,9 +38,37 @@ export interface TranslationSet {
   explore: {
     title: string;
     subtitle: string;
+    liveBadge: string;
+    searchLabel: string;
     searchPlaceholder: string;
+    searchHint: string;
+    clearSearch: string;
+    discoverHeading: string;
+    searchResultsHeading: string;
+    loadingCreators: string;
     emptyTitle: string;
     emptyBody: string;
+    noResultsTitle: string;
+    noResultsBody: string;
+    loadMoreCreators: string;
+    loadingMoreCreators: string;
+    loadError: string;
+    queryTooLongError: string;
+    invalidCursorError: string;
+    supabaseMissing: string;
+    postSingular: string;
+    postPlural: string;
+    viewProfile: string;
+    backToExplore: string;
+    loadingPublicProfile: string;
+    publicProfileLoadError: string;
+    creatorNotFoundTitle: string;
+    creatorNotFoundBody: string;
+    joinedLabel: string;
+    noBio: string;
+    manageOwnProfile: string;
+    creatorPostsTitle: string;
+    creatorNoPosts: string;
   };
   create: {
     title: string;
@@ -205,11 +233,39 @@ export const translations: Record<Locale, TranslationSet> = {
       emptyBody: 'Be the first to share a community update or switch filters to explore more.',
     },
     explore: {
-      title: 'Explore Communities',
-      subtitle: 'Discover creators, local groups, and trending topics across languages.',
-      searchPlaceholder: 'Search communities & creators (Coming soon)...',
-      emptyTitle: 'Discovery directory coming soon',
-      emptyBody: 'Topic feeds, regional communities, and creator search will be wired in the next stage.',
+      title: 'Explore Creators',
+      subtitle: 'Find people and creators on GlimfyChat by username or display name.',
+      liveBadge: 'Discovery Live',
+      searchLabel: 'Search creators by username or display name',
+      searchPlaceholder: 'Search by @username or name...',
+      searchHint: 'Search by username or display name (up to 50 characters).',
+      clearSearch: 'Clear search',
+      discoverHeading: 'Discover Creators',
+      searchResultsHeading: 'Matching Creators',
+      loadingCreators: 'Finding creators...',
+      emptyTitle: 'No other creators to discover yet',
+      emptyBody: 'As new creators join GlimfyChat, they will appear here.',
+      noResultsTitle: 'No creators found',
+      noResultsBody: 'Try a different username or display name.',
+      loadMoreCreators: 'Load more creators',
+      loadingMoreCreators: 'Loading more...',
+      loadError: 'Could not load creators right now. Please try again.',
+      queryTooLongError: 'Search query must be 50 characters or fewer.',
+      invalidCursorError: 'List position expired. Tap Refresh to reload.',
+      supabaseMissing: 'Connect Supabase to search and discover creators.',
+      postSingular: 'post',
+      postPlural: 'posts',
+      viewProfile: 'View profile',
+      backToExplore: 'Back to Explore',
+      loadingPublicProfile: 'Loading creator profile...',
+      publicProfileLoadError: 'Could not load this profile right now. Please try again.',
+      creatorNotFoundTitle: 'Creator not found',
+      creatorNotFoundBody: 'This username does not exist or may have changed.',
+      joinedLabel: 'Joined',
+      noBio: 'No bio added yet.',
+      manageOwnProfile: 'Manage your profile',
+      creatorPostsTitle: 'Posts',
+      creatorNoPosts: 'This creator has not published any posts yet.',
     },
     create: {
       title: 'Creator Studio',
@@ -377,11 +433,39 @@ export const translations: Record<Locale, TranslationSet> = {
       emptyBody: 'पहली पोस्ट लिखें या अधिक पोस्ट देखने के लिए फ़िल्टर बदलें।',
     },
     explore: {
-      title: 'कम्युनिटी खोजें',
-      subtitle: 'अपनी भाषा में क्रिएटर्स और ग्रुप्स खोजें।',
-      searchPlaceholder: 'कम्युनिटी और क्रिएटर्स खोजें (जल्द आएगा)...',
-      emptyTitle: 'डिस्कवरी जल्द आएगा',
-      emptyBody: 'टॉपिक फ़ीड और क्रिएटर सर्च अगले स्टेज में जोड़े जाएंगे।',
+      title: 'क्रिएटर्स खोजें',
+      subtitle: 'GlimfyChat पर यूज़रनेम या डिस्प्ले नाम से नए लोग और क्रिएटर्स खोजें।',
+      liveBadge: 'डिस्कवरी लाइव',
+      searchLabel: 'यूज़रनेम या नाम से क्रिएटर्स खोजें',
+      searchPlaceholder: '@username या नाम से खोजें...',
+      searchHint: 'यूज़रनेम या डिस्प्ले नाम से खोजें (अधिकतम 50 अक्षर)।',
+      clearSearch: 'खोज साफ़ करें',
+      discoverHeading: 'नए क्रिएटर्स',
+      searchResultsHeading: 'खोज परिणाम',
+      loadingCreators: 'क्रिएटर्स खोजे जा रहे हैं...',
+      emptyTitle: 'अभी कोई अन्य क्रिएटर नहीं मिला',
+      emptyBody: 'जैसे ही नए क्रिएटर्स GlimfyChat से जुड़ेंगे, वे यहाँ दिखाई देंगे।',
+      noResultsTitle: 'कोई क्रिएटर नहीं मिला',
+      noResultsBody: 'कृपया कोई दूसरा यूज़रनेम या नाम आज़माएं।',
+      loadMoreCreators: 'और क्रिएटर्स लोड करें',
+      loadingMoreCreators: 'लोड हो रहा है...',
+      loadError: 'अभी क्रिएटर्स लोड नहीं हो सके। कृपया फिर से कोशिश करें।',
+      queryTooLongError: 'खोज शब्द अधिकतम 50 अक्षरों का हो सकता है।',
+      invalidCursorError: 'सूची की स्थिति पुरानी हो गई है। रिफ्रेश पर टैप करें।',
+      supabaseMissing: 'क्रिएटर्स खोजने के लिए Supabase कनेक्ट करें।',
+      postSingular: 'पोस्ट',
+      postPlural: 'पोस्ट्स',
+      viewProfile: 'प्रोफ़ाइल देखें',
+      backToExplore: 'एक्सप्लोर पर वापस जाएं',
+      loadingPublicProfile: 'क्रिएटर प्रोफ़ाइल लोड हो रही है...',
+      publicProfileLoadError: 'यह प्रोफ़ाइल अभी लोड नहीं हो सकी। कृपया फिर से कोशिश करें।',
+      creatorNotFoundTitle: 'क्रिएटर नहीं मिला',
+      creatorNotFoundBody: 'यह यूज़रनेम मौजूद नहीं है या बदल गया हो सकता है।',
+      joinedLabel: 'जुड़े',
+      noBio: 'अभी कोई बायो नहीं जोड़ा गया है।',
+      manageOwnProfile: 'अपनी प्रोफ़ाइल मैनेज करें',
+      creatorPostsTitle: 'पोस्ट्स',
+      creatorNoPosts: 'इस क्रिएटर ने अभी तक कोई पोस्ट पब्लिश नहीं की है।',
     },
     create: {
       title: 'क्रिएटर स्टूडियो',
@@ -549,11 +633,39 @@ export const translations: Record<Locale, TranslationSet> = {
       emptyBody: 'पहिली पोस्ट शेअर करा किंवा अधिक पोस्ट्स पाहण्यासाठी फिल्टर बदला.',
     },
     explore: {
-      title: 'कम्युनिटी शोधा',
-      subtitle: 'तुमच्या भाषेतील क्रिएटर्स आणि ग्रुप्स शोधा.',
-      searchPlaceholder: 'कम्युनिटी आणि क्रिएटर्स शोधा (लवकरच)...',
-      emptyTitle: 'डिस्कव्हरी लवकरच येईल',
-      emptyBody: 'टॉपिक फीड आणि क्रिएटर सर्च पुढील स्टेजमध्ये जोडले जातील.',
+      title: 'क्रिएटर्स शोधा',
+      subtitle: 'GlimfyChat वर युजरनेम किंवा डिस्प्ले नावाने नवीन लोक आणि क्रिएटर्स शोधा.',
+      liveBadge: 'डिस्कव्हरी लाईव्ह',
+      searchLabel: 'युजरनेम किंवा नावाने क्रिएटर्स शोधा',
+      searchPlaceholder: '@username किंवा नावाने शोधा...',
+      searchHint: 'युजरनेम किंवा डिस्प्ले नावाने शोधा (कमाल 50 अक्षरे).',
+      clearSearch: 'सर्च साफ करा',
+      discoverHeading: 'नवीन क्रिएटर्स',
+      searchResultsHeading: 'शोध परिणाम',
+      loadingCreators: 'क्रिएटर्स शोधत आहे...',
+      emptyTitle: 'सध्या इतर कोणतेही क्रिएटर्स नाहीत',
+      emptyBody: 'नवीन क्रिएटर्स GlimfyChat वर सामील झाल्यावर ते इथे दिसतील.',
+      noResultsTitle: 'कोणतेही क्रिएटर्स सापडले नाहीत',
+      noResultsBody: 'कृपया वेगळे युजरनेम किंवा नाव वापरून पुन्हा शोधा.',
+      loadMoreCreators: 'अधिक क्रिएटर्स लोड करा',
+      loadingMoreCreators: 'लोड होत आहे...',
+      loadError: 'सध्या क्रिएटर्स लोड करता आले नाहीत. कृपया पुन्हा प्रयत्न करा.',
+      queryTooLongError: 'शोध शब्द जास्तीत जास्त 50 अक्षरांचा असावा.',
+      invalidCursorError: 'यादीची स्थिती जुनी झाली आहे. रिफ्रेशवर टॅप करा.',
+      supabaseMissing: 'क्रिएटर्स शोधण्यासाठी Supabase कनेक्ट करा.',
+      postSingular: 'पोस्ट',
+      postPlural: 'पोस्ट्स',
+      viewProfile: 'प्रोफाईल पहा',
+      backToExplore: 'एक्सप्लोरवर परत जा',
+      loadingPublicProfile: 'क्रिएटर प्रोफाईल लोड होत आहे...',
+      publicProfileLoadError: 'ही प्रोफाईल सध्या लोड करता आली नाही. कृपया पुन्हा प्रयत्न करा.',
+      creatorNotFoundTitle: 'क्रिएटर सापडला नाही',
+      creatorNotFoundBody: 'हे युजरनेम अस्तित्वात नाही किंवा बदललेले असू शकते.',
+      joinedLabel: 'सामील',
+      noBio: 'अजून बायो जोडलेला नाही.',
+      manageOwnProfile: 'तुमची प्रोफाईल मॅनेज करा',
+      creatorPostsTitle: 'पोस्ट्स',
+      creatorNoPosts: 'या क्रिएटरने अजून कोणतीही पोस्ट पब्लिश केलेली नाही.',
     },
     create: {
       title: 'क्रिएटर स्टुडिओ',

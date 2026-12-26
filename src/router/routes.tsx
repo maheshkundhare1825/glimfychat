@@ -9,6 +9,11 @@ const HomePage = lazy(() =>
 const ExplorePage = lazy(() =>
   import('@/pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
 );
+const PublicProfilePage = lazy(() =>
+  import('@/pages/PublicProfilePage').then((m) => ({
+    default: m.PublicProfilePage,
+  }))
+);
 const CreatePage = lazy(() =>
   import('@/pages/CreatePage').then((m) => ({ default: m.CreatePage }))
 );
@@ -49,6 +54,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'explore', element: <ExplorePage /> },
+      { path: 'u/:username', element: <PublicProfilePage /> },
       { path: 'create', element: <CreatePage /> },
       { path: 'rooms', element: <RoomsPage /> },
       { path: 'profile', element: <ProfilePage /> },

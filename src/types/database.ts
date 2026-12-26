@@ -21,6 +21,16 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface PublicCreator {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  bio: string;
+  posts_count: number;
+  created_at: string;
+}
+
 export interface ProfileUpdateInput {
   username: string;
   display_name: string;
@@ -192,6 +202,37 @@ export interface Database {
           author_display_name: string;
           author_avatar_url: string | null;
           content: string;
+          created_at: string;
+        }[];
+      };
+      search_creators: {
+        Args: {
+          p_query?: string | null;
+          p_cursor_created_at?: string | null;
+          p_cursor_id?: string | null;
+          p_limit?: number | null;
+        };
+        Returns: {
+          id: string;
+          username: string;
+          display_name: string;
+          avatar_url: string | null;
+          bio: string;
+          posts_count: number;
+          created_at: string;
+        }[];
+      };
+      get_public_profile: {
+        Args: {
+          p_username: string;
+        };
+        Returns: {
+          id: string;
+          username: string;
+          display_name: string;
+          avatar_url: string | null;
+          bio: string;
+          posts_count: number;
           created_at: string;
         }[];
       };
