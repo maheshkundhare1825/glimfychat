@@ -1,0 +1,145 @@
+name: Unpack Stage 3 Security Remediation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify ZIP SHA-256, 5-file manifest, and per-file SHA-256
+        run: |
+          python3 - << 'EOF'
+          import hashlib, zipfile
+
+          zip_path = "glimfychat-stage3-security-remediation.zip"
+          expected_zip = "d3cb8c7056e7fc29fe916350445e0fbaa2eecaea35a018c17b95a0ff3e9f221b"
+          expected_files = {
+              "supabase/migrations/20261226_003_security_remediation.sql": "a9d629e40d67cfb57b414c37c5a37ccbb251586c8cc993f3441f13c0c461696e",
+              "src/features/feed/feedSecurityHelpers.ts": "4d3a9370b9bd9ae94c563bf9e789d11d7480fa12ad673046a89aa20ce5af910d",
+              "src/features/feed/postService.ts": "6638e71e639d822fc943a2a30dfe17327e034369525914b78d0c809b3a5c4661",
+              "tests/securityRemediation.test.mjs": "c66b46add6ece878473290c6383a82dc65ff64e93812f4bcbdd55c37325ea80b",
+              "package.json": "842b75a7740890f3e18b68d2005b740f52d8ab81e99237d07702d8b142a36a2b",
+          }
+
+          actual_zip = hashlib.sha256(open(zip_path, "rb").read()).hexdigest()
+          assert actual_zip == expected_zip, f"ZIP SHA mismatch: {actual_zip}"
+
+          with zipfile.ZipFile(zip_path, "r") as zf:
+              assert zf.testzip() is None, "Corrupt ZIP"
+              assert zf.namelist() == list(expected_files.keys()), f"Manifest mismatch: {zf.namelist()}"
+              for name, expected_sha in expected_files.items():
+                  actual_sha = hashlib.sha256(zf.read(name)).hexdigest()
+                  assert actual_sha == expected_sha, f"File SHA mismatch for {name}: {actual_sha}"
+
+          print("ZIP SHA-256 and all 5 file checksums verified OK")
+          EOF
+
+      - name: Unpack exact 5 files and remove ZIP
+        run: |
+          unzip -o glimfychat-stage3-security-remediation.zip
+          rm -f glimfychat-stage3-security-remediation.zip
+
+      - name: Verify Migration 001 and 002 remain untouched
+        run: |
+          echo "d96be956adc03d0f5a8f69fb940e38f4c2d9c14b0e0e2668e0af406eed4ba8b0  supabase/migrations/20261226_001_profiles_rls.sql" | sha256sum -c -
+          echo "f54ce9dbf1ffdf132134be3e759092c7cbe5ef9cae07e4c4529d56e0894e87e2  supabase/migrations/20261226_002_feed_posts_rls.sql" | sha256sum -c -
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run typecheck, build, and tests before committing
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Stage, strictly audit staged diff, commit, and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            supabase/migrations/20261226_003_security_remediation.sql \
+            src/features/feed/feedSecurityHelpers.ts \
+            src/features/feed/postService.ts \
+            tests/securityRemediation.test.mjs \
+            package.json
+          git rm -f --ignore-unmatch glimfychat-stage3-security-remediation.zip
+
+          python3 - << 'EOF'
+          import subprocess, sys
+
+          expected_5 = sorted([
+              "supabase/migrations/20261226_003_security_remediation.sql",
+              "src/features/feed/feedSecurityHelpers.ts",
+              "src/features/feed/postService.ts",
+              "tests/securityRemediation.test.mjs",
+              "package.json",
+          ])
+          expected_zip = "glimfychat-stage3-security-remediation.zip"
+
+          name_only = [
+              line.strip()
+              for line in subprocess.check_output(
+                  ["git", "diff", "--cached", "--name-only"], text=True
+              ).splitlines()
+              if line.strip()
+          ]
+          name_status = [
+              line.strip().split("\t", 1)
+              for line in subprocess.check_output(
+                  ["git", "diff", "--cached", "--name-status"], text=True
+              ).splitlines()
+              if line.strip()
+          ]
+
+          non_deleted = sorted(
+              path for status, path in name_status if status in ("A", "M")
+          )
+          deleted = sorted(
+              path for status, path in name_status if status == "D"
+          )
+          other = [
+              (status, path)
+              for status, path in name_status
+              if status not in ("A", "M", "D")
+          ]
+
+          if other:
+              sys.exit(f"Unexpected staged git status entries: {other}")
+
+          if non_deleted != expected_5:
+              sys.exit(
+                  f"Staged modified/added files mismatch.\nExpected: {expected_5}\nActual:   {non_deleted}"
+              )
+
+          if deleted not in ([], [expected_zip]):
+              sys.exit(f"Unexpected staged deletions: {deleted}")
+
+          expected_all = sorted(expected_5 + deleted)
+          if sorted(name_only) != expected_all:
+              sys.exit(
+                  f"git diff --cached --name-only mismatch.\nExpected: {expected_all}\nActual:   {sorted(name_only)}"
+              )
+
+          print("Staged file audit PASSED:")
+          print("  Added/Modified (5):", non_deleted)
+          print("  Deleted:", deleted)
+          EOF
+
+          git diff --cached --check
+          git diff --cached --name-status
+          git commit -m "fix(security): apply Stage 3 security remediation (Migration 003, pagination, delete check)"
+          git push origin main
