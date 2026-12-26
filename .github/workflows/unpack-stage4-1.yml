@@ -1,0 +1,68 @@
+name: Unpack Stage 4.1 Explore Search v2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify ZIP SHA-256 and strict 10-file manifest
+        run: |
+          set -euo pipefail
+          ZIP="glimfychat-stage4.1-explore-search-v2.zip"
+          EXPECTED_SHA="64029df0aa0b190465b90349f0a6d7397a7e403cd55db8a43b69bbe29c171143"
+          ACTUAL_SHA="$(sha256sum "$ZIP" | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+          python3 - << 'PY'
+          import zipfile
+          expected = sorted([
+            "src/features/explore/CreatorCard.tsx",
+            "src/features/explore/exploreHelpers.ts",
+            "src/features/explore/exploreService.ts",
+            "src/i18n/translations.ts",
+            "src/pages/ExplorePage.tsx",
+            "src/pages/PublicProfilePage.tsx",
+            "src/router/routes.tsx",
+            "src/types/database.ts",
+            "supabase/migrations/20261226_004_explore_creator_search.sql",
+            "tests/exploreSearch.test.mjs",
+          ])
+          with zipfile.ZipFile("glimfychat-stage4.1-explore-search-v2.zip", "r") as zf:
+            names = sorted(zf.namelist())
+            assert names == expected, f"Manifest mismatch: {names}"
+            assert zf.testzip() is None
+            zf.extractall(".")
+          PY
+
+          rm -f "$ZIP"
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install, Typecheck, Build and Test
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Commit and Push to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(explore): deploy Stage 4.1 Explore + Creator Search v2 (Migration 004)"
+          git push origin main
