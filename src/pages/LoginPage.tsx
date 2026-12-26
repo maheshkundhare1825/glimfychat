@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Info } from 'lucide-react';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button } from '@/components/ui/Button';
@@ -7,24 +7,49 @@ import { Card } from '@/components/ui/Card';
 import { InputField } from '@/components/ui/InputField';
 import { appEnv } from '@/lib/env';
 import { useI18n } from '@/i18n/I18nContext';
+import { useAuth } from '@/features/auth/AuthContext';
 
 export function LoginPage() {
   const { t } = useI18n();
+  const { user, signIn } = useAuth();
+  const navigate = useNavigate();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  useEffect(() => {
+    if (user) {
+      navigate('/profile', { replace: true });
+    }
+  }, [user, navigate]);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setError('');
+
     if (!email.trim() || !password.trim()) {
       setError(t.auth.loginEmptyError);
       return;
     }
-    setError(
-      appEnv.isSupabaseConfigured
-        ? t.auth.loginStage2Notice
-        : t.auth.loginSupabaseMissing
-    );
+
+    if (!appEnv.isSupabaseConfigured) {
+      setError(t.auth.loginSupabaseMissing);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const result = await signIn({ email, password });
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      navigate('/profile', { replace: true });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -54,6 +79,7 @@ export function LoginPage() {
               autoComplete="email"
               placeholder={t.auth.emailPlaceholder}
               value={email}
+              disabled={isSubmitting}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (error) setError('');
@@ -66,6 +92,7 @@ export function LoginPage() {
               autoComplete="current-password"
               placeholder={t.auth.passwordPlaceholder}
               value={password}
+              disabled={isSubmitting}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (error) setError('');
@@ -75,15 +102,15 @@ export function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-2xl border border-brand-500/35 bg-brand-600/15 p-3 text-xs text-slate-100"
+                className="flex items-start gap-2 rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3 text-xs text-rose-100"
               >
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" />
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
-            <Button type="submit" fullWidth>
-              {t.common.signIn}
+            <Button type="submit" fullWidth disabled={isSubmitting}>
+              {isSubmitting ? t.auth.signingIn : t.common.signIn}
             </Button>
           </form>
 
