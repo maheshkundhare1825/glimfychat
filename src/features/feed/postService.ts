@@ -7,9 +7,16 @@ import {
   type PostCategory,
   type PostCommentItem,
 } from '@/types/database';
+import {
+  computePaginationLimits,
+  hasDeletedRow,
+  slicePaginatedRows,
+} from './feedSecurityHelpers';
 
 export const FEED_PAGE_SIZE = 15;
 export const COMMENTS_PAGE_SIZE = 20;
+export const MAX_FEED_RPC_LIMIT = 30;
+export const MAX_COMMENTS_RPC_LIMIT = 50;
 export const MAX_POST_LENGTH = 1000;
 export const MAX_COMMENT_LENGTH = 500;
 
@@ -20,6 +27,7 @@ export type FeedErrorCode =
   | 'rate_limited_post'
   | 'rate_limited_comment'
   | 'validation_error'
+  | 'not_found'
   | 'unknown_error';
 
 function toLocale(value: string): Locale {
@@ -106,7 +114,7 @@ export async function fetchCommunityFeed({
     return { posts: [], nextCursor: null, hasMore: false, errorCode: 'invalid_cursor' };
   }
 
-  const safeLimit = Math.min(Math.max(limit, 1), 30);
+  const { pageSize, requestLimit } = computePaginationLimits(limit, MAX_FEED_RPC_LIMIT);
 
   const { data, error } = await supabase.rpc('get_community_feed', {
     p_locale: locale,
@@ -114,7 +122,7 @@ export async function fetchCommunityFeed({
     p_author_id: authorId,
     p_cursor_created_at: parsedCursor.createdAt,
     p_cursor_id: parsedCursor.id,
-    p_limit: safeLimit,
+    p_limit: requestLimit,
   });
 
   if (error) {
@@ -142,13 +150,12 @@ export async function fetchCommunityFeed({
     liked_by_me: Boolean(row.liked_by_me),
   }));
 
-  const last = rows.length > 0 ? rows[rows.length - 1] : null;
-  const hasMore = rows.length === safeLimit;
+  const page = slicePaginatedRows(rows, pageSize);
 
   return {
-    posts: rows,
-    nextCursor: last ? { createdAt: last.created_at, id: last.id } : null,
-    hasMore,
+    posts: page.items,
+    nextCursor: page.nextCursor,
+    hasMore: page.hasMore,
     errorCode: null,
   };
 }
@@ -206,14 +213,19 @@ export async function deleteOwnPost(
     return { errorCode: 'not_configured' };
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('posts')
     .delete()
     .eq('id', postId)
-    .eq('author_id', authorId);
+    .eq('author_id', authorId)
+    .select('id');
 
   if (error) {
     return { errorCode: mapSupabaseError(error) };
+  }
+
+  if (!hasDeletedRow(data)) {
+    return { errorCode: 'not_found' };
   }
 
   return { errorCode: null };
@@ -290,13 +302,16 @@ export async function fetchPostComments({
     return { comments: [], nextCursor: null, hasMore: false, errorCode: 'invalid_cursor' };
   }
 
-  const safeLimit = Math.min(Math.max(limit, 1), 50);
+  const { pageSize, requestLimit } = computePaginationLimits(
+    limit,
+    MAX_COMMENTS_RPC_LIMIT
+  );
 
   const { data, error } = await supabase.rpc('get_post_comments', {
     p_post_id: postId,
     p_cursor_created_at: parsedCursor.createdAt,
     p_cursor_id: parsedCursor.id,
-    p_limit: safeLimit,
+    p_limit: requestLimit,
   });
 
   if (error) {
@@ -319,13 +334,12 @@ export async function fetchPostComments({
     created_at: row.created_at,
   }));
 
-  const last = rows.length > 0 ? rows[rows.length - 1] : null;
-  const hasMore = rows.length === safeLimit;
+  const page = slicePaginatedRows(rows, pageSize);
 
   return {
-    comments: rows,
-    nextCursor: last ? { createdAt: last.created_at, id: last.id } : null,
-    hasMore,
+    comments: page.items,
+    nextCursor: page.nextCursor,
+    hasMore: page.hasMore,
     errorCode: null,
   };
 }
@@ -385,14 +399,19 @@ export async function deleteOwnComment(
     return { errorCode: 'not_configured' };
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('post_comments')
     .delete()
     .eq('id', commentId)
-    .eq('author_id', authorId);
+    .eq('author_id', authorId)
+    .select('id');
 
   if (error) {
     return { errorCode: mapSupabaseError(error) };
+  }
+
+  if (!hasDeletedRow(data)) {
+    return { errorCode: 'not_found' };
   }
 
   return { errorCode: null };
