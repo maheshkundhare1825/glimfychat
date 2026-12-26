@@ -1,0 +1,92 @@
+name: Unpack Stage 4.2 v2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify ZIP SHA-256 and extract safely
+        run: |
+          python3 - << 'EOF'
+          import hashlib, os, stat, sys, zipfile
+
+          ZIP_PATH = "glimfychat-stage4.2-follow-system-v2.zip"
+          EXPECTED_SHA = "10b7ab5471f2e2f9e38117f4b4eec26f0032a913701c272fd50a85d050ba9e1f"
+          EXPECTED_FILES = sorted([
+              "src/features/follow/FollowButton.tsx",
+              "src/features/follow/followHelpers.ts",
+              "src/features/follow/followService.ts",
+              "src/i18n/translations.ts",
+              "src/pages/ExplorePage.tsx",
+              "src/pages/ProfilePage.tsx",
+              "src/pages/PublicProfilePage.tsx",
+              "src/types/database.ts",
+              "supabase/migrations/20261226_005_follow_system.sql",
+              "tests/followSystem.test.mjs",
+          ])
+
+          if not os.path.isfile(ZIP_PATH):
+              sys.exit(f"Missing {ZIP_PATH}")
+
+          actual_sha = hashlib.sha256(open(ZIP_PATH, "rb").read()).hexdigest()
+          if actual_sha != EXPECTED_SHA:
+              sys.exit(f"SHA-256 mismatch: {actual_sha}")
+
+          with zipfile.ZipFile(ZIP_PATH, "r") as zf:
+              if zf.testzip() is not None:
+                  sys.exit("Corrupt ZIP")
+              names = sorted(zf.namelist())
+              if names != EXPECTED_FILES:
+                  sys.exit(f"Manifest mismatch: {names}")
+              for info in zf.infolist():
+                  mode = info.external_attr >> 16
+                  if stat.S_ISLNK(mode):
+                      sys.exit(f"Symlink blocked: {info.filename}")
+                  dest = os.path.abspath(info.filename)
+                  if not dest.startswith(os.path.abspath(".") + os.sep):
+                      sys.exit(f"Path traversal blocked: {info.filename}")
+                  os.makedirs(os.path.dirname(dest), exist_ok=True)
+                  with zf.open(info, "r") as src, open(dest, "wb") as dst:
+                      dst.write(src.read())
+
+          print("Verified SHA-256 and extracted 10 files cleanly.")
+          EOF
+
+      - name: Install, typecheck, build, and test
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Remove temporary ZIP and commit Stage 4.2 v2
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f glimfychat-stage4.2-follow-system-v2.zip
+          git add \
+            src/features/follow/FollowButton.tsx \
+            src/features/follow/followHelpers.ts \
+            src/features/follow/followService.ts \
+            src/i18n/translations.ts \
+            src/pages/ExplorePage.tsx \
+            src/pages/ProfilePage.tsx \
+            src/pages/PublicProfilePage.tsx \
+            src/types/database.ts \
+            supabase/migrations/20261226_005_follow_system.sql \
+            tests/followSystem.test.mjs
+          git commit -m "feat(stage-4.2): deploy Follow System v2"
+          git push origin main
