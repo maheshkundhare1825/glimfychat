@@ -1,5 +1,15 @@
 import type { Locale } from '@/i18n/translations';
 
+export type PostCategory = 'general' | 'community' | 'tech' | 'creative' | 'local';
+
+export const POST_CATEGORIES: readonly PostCategory[] = [
+  'general',
+  'community',
+  'tech',
+  'creative',
+  'local',
+] as const;
+
 export interface Profile {
   id: string;
   username: string;
@@ -16,6 +26,38 @@ export interface ProfileUpdateInput {
   display_name: string;
   bio: string;
   preferred_locale: Locale;
+}
+
+export interface FeedPost {
+  id: string;
+  author_id: string;
+  author_username: string;
+  author_display_name: string;
+  author_avatar_url: string | null;
+  content: string;
+  locale: Locale;
+  category: PostCategory;
+  likes_count: number;
+  comments_count: number;
+  created_at: string;
+  updated_at: string;
+  liked_by_me: boolean;
+}
+
+export interface PostCommentItem {
+  id: string;
+  post_id: string;
+  author_id: string;
+  author_username: string;
+  author_display_name: string;
+  author_avatar_url: string | null;
+  content: string;
+  created_at: string;
+}
+
+export interface CompositeCursor {
+  createdAt: string;
+  id: string;
 }
 
 export interface Database {
@@ -51,12 +93,108 @@ export interface Database {
         };
         Relationships: [];
       };
+      posts: {
+        Row: {
+          id: string;
+          author_id: string;
+          content: string;
+          locale: string;
+          category: string;
+          likes_count: number;
+          comments_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          author_id: string;
+          content: string;
+          locale?: string;
+          category?: string;
+        };
+        Update: {
+          content?: string;
+          locale?: string;
+          category?: string;
+        };
+        Relationships: [];
+      };
+      post_likes: {
+        Row: {
+          post_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          post_id: string;
+          user_id: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      post_comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_id: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          post_id: string;
+          author_id: string;
+          content: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      get_community_feed: {
+        Args: {
+          p_locale?: string | null;
+          p_category?: string | null;
+          p_author_id?: string | null;
+          p_cursor_created_at?: string | null;
+          p_cursor_id?: string | null;
+          p_limit?: number | null;
+        };
+        Returns: {
+          id: string;
+          author_id: string;
+          author_username: string;
+          author_display_name: string;
+          author_avatar_url: string | null;
+          content: string;
+          locale: string;
+          category: string;
+          likes_count: number;
+          comments_count: number;
+          created_at: string;
+          updated_at: string;
+          liked_by_me: boolean;
+        }[];
+      };
+      get_post_comments: {
+        Args: {
+          p_post_id: string;
+          p_cursor_created_at?: string | null;
+          p_cursor_id?: string | null;
+          p_limit?: number | null;
+        };
+        Returns: {
+          id: string;
+          post_id: string;
+          author_id: string;
+          author_username: string;
+          author_display_name: string;
+          author_avatar_url: string | null;
+          content: string;
+          created_at: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
