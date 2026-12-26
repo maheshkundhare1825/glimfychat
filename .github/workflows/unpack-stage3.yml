@@ -1,0 +1,259 @@
+name: Unpack Stage 3 Phase 2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce main branch only
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "ERROR: Workflow may only run on refs/heads/main (got: ${GITHUB_REF})."
+            exit 1
+          fi
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify checked-out branch is main
+        run: |
+          BRANCH=$(git rev-parse --abbrev-ref HEAD)
+          if [ "${BRANCH}" != "main" ]; then
+            echo "ERROR: Checked-out branch is '${BRANCH}', expected 'main'."
+            exit 1
+          fi
+
+      - name: Verify baseline, ZIP integrity, exact 60-file manifest and extract safely
+        run: |
+          python3 - << 'EOF'
+          import hashlib, os, posixpath, stat, sys, zipfile
+
+          zip_path = 'glimfychat-stage3-community-feed-v2.zip'
+          expected_zip_sha = '351075f429bc18d0a009cd70c28c819d349af6656d9bf7e4c3d549630486058b'
+
+          expected_manifest = {
+            '.env.example',
+            '.gitignore',
+            'README.md',
+            'index.html',
+            'package-lock.json',
+            'package.json',
+            'postcss.config.js',
+            'public/icons/apple-touch-icon.png',
+            'public/icons/glimfychat-mark.svg',
+            'public/icons/icon-192.png',
+            'public/icons/icon-512.png',
+            'public/icons/icon-maskable-512.png',
+            'public/manifest.webmanifest',
+            'public/sw.js',
+            'src/App.tsx',
+            'src/components/brand/BrandLogo.tsx',
+            'src/components/layout/AppShell.tsx',
+            'src/components/layout/BottomNav.tsx',
+            'src/components/layout/TopBar.tsx',
+            'src/components/ui/Button.tsx',
+            'src/components/ui/Card.tsx',
+            'src/components/ui/EmptyState.tsx',
+            'src/components/ui/ErrorBoundary.tsx',
+            'src/components/ui/ErrorState.tsx',
+            'src/components/ui/InputField.tsx',
+            'src/components/ui/LoadingState.tsx',
+            'src/components/ui/StageBadge.tsx',
+            'src/features/auth/AuthContext.tsx',
+            'src/features/feed/CommentsSection.tsx',
+            'src/features/feed/CreatePostForm.tsx',
+            'src/features/feed/FeedFilterBar.tsx',
+            'src/features/feed/PostCard.tsx',
+            'src/features/feed/postService.ts',
+            'src/features/profile/EditProfileForm.tsx',
+            'src/features/profile/profileService.ts',
+            'src/i18n/I18nContext.tsx',
+            'src/i18n/translations.ts',
+            'src/index.css',
+            'src/lib/env.ts',
+            'src/lib/registerSW.ts',
+            'src/lib/supabase.ts',
+            'src/main.tsx',
+            'src/pages/CreatePage.tsx',
+            'src/pages/ExplorePage.tsx',
+            'src/pages/HomePage.tsx',
+            'src/pages/LoginPage.tsx',
+            'src/pages/NotFoundPage.tsx',
+            'src/pages/ProfilePage.tsx',
+            'src/pages/RoomsPage.tsx',
+            'src/pages/SignupPage.tsx',
+            'src/router/routes.tsx',
+            'src/types/database.ts',
+            'src/vite-env.d.ts',
+            'supabase/migrations/20261226_001_profiles_rls.sql',
+            'supabase/migrations/20261226_002_feed_posts_rls.sql',
+            'tailwind.config.ts',
+            'tsconfig.json',
+            'tsconfig.node.json',
+            'vercel.json',
+            'vite.config.ts',
+          }
+
+          expected_new_paths = [
+            'src/features/feed/CommentsSection.tsx',
+            'src/features/feed/CreatePostForm.tsx',
+            'src/features/feed/FeedFilterBar.tsx',
+            'src/features/feed/PostCard.tsx',
+            'src/features/feed/postService.ts',
+            'supabase/migrations/20261226_002_feed_posts_rls.sql',
+          ]
+
+          expected_baseline_sha256 = {
+            'src/i18n/translations.ts': '617702c81299343c3f72c3549da4abe3175fa4dc40d6f8f1f2c814442bce9d03',
+            'src/pages/CreatePage.tsx': '18f93ea6459225c5e1c30a886aec44e639473e16258931639f43ed6f476f1bcd',
+            'src/pages/HomePage.tsx': '62dde308263db7dbf3a18caead3c36ff22d2fc8a6ef951e597e3df69d025a78c',
+            'src/pages/ProfilePage.tsx': '0bb38c69482e2b784e49b9f9c055ace839b14391bd8abf822d93f729c25f9b78',
+            'src/types/database.ts': 'c5f881dd42a0c4164d7a088422302ec561aaac7cf349ae9fc91cc02ee6bf9346',
+            'vite.config.ts': 'b19e74030c5910a9ecf980e05bcc648c7e97c6cc0e528b02237637fc7308ebcc',
+          }
+
+          def sha256_file(path):
+            return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+          if not os.path.isfile(zip_path):
+            sys.exit(f'ERROR: {zip_path} not found at repository root.')
+          actual_zip_sha = sha256_file(zip_path)
+          if actual_zip_sha != expected_zip_sha:
+            sys.exit(f'ERROR: ZIP SHA-256 mismatch. Expected {expected_zip_sha}, got {actual_zip_sha}')
+
+          for path in expected_new_paths:
+            if os.path.exists(path):
+              sys.exit(f'ERROR: Target new path already exists on main: {path}')
+          for path, baseline_sha in expected_baseline_sha256.items():
+            if not os.path.isfile(path):
+              sys.exit(f'ERROR: Expected baseline file missing on main: {path}')
+            current_sha = sha256_file(path)
+            if current_sha != baseline_sha:
+              sys.exit(f'ERROR: Baseline conflict on {path}. Expected {baseline_sha}, got {current_sha}')
+
+          with zipfile.ZipFile(zip_path, 'r') as zf:
+            if zf.testzip() is not None:
+              sys.exit('ERROR: Corrupted ZIP archive.')
+
+            seen = set()
+            for info in zf.infolist():
+              name = info.filename
+              if name in seen:
+                sys.exit(f'ERROR: Duplicate ZIP entry detected: {name}')
+              seen.add(name)
+
+              if info.is_dir():
+                sys.exit(f'ERROR: Unexpected directory entry in ZIP: {name}')
+
+              mode = info.external_attr >> 16
+              if stat.S_ISLNK(mode):
+                sys.exit(f'ERROR: Symbolic link disallowed in ZIP: {name}')
+
+              if (
+                name.startswith('/')
+                or name.startswith('\\')
+                or '\\' in name
+                or '..' in name.split('/')
+                or '.' in name.split('/')
+                or posixpath.normpath(name) != name
+                or name.startswith('.github/')
+              ):
+                sys.exit(f'ERROR: Unsafe or disallowed path in ZIP: {name}')
+
+            if seen != expected_manifest:
+              missing = sorted(expected_manifest - seen)
+              extra = sorted(seen - expected_manifest)
+              sys.exit(f'ERROR: ZIP manifest mismatch.\nMissing: {missing}\nUnexpected: {extra}')
+
+            for info in zf.infolist():
+              target = info.filename
+              parent = os.path.dirname(target)
+              if parent:
+                os.makedirs(parent, exist_ok=True)
+              with open(target, 'wb') as out:
+                out.write(zf.read(info))
+
+          print('Verified baseline, ZIP SHA-256, and exact 60-file manifest; extracted safely.')
+          EOF
+
+      - name: Stage explicit allowlist and verify exact 13-path diff
+        run: |
+          git add -- \
+            src/features/feed/CommentsSection.tsx \
+            src/features/feed/CreatePostForm.tsx \
+            src/features/feed/FeedFilterBar.tsx \
+            src/features/feed/PostCard.tsx \
+            src/features/feed/postService.ts \
+            supabase/migrations/20261226_002_feed_posts_rls.sql \
+            src/i18n/translations.ts \
+            src/pages/CreatePage.tsx \
+            src/pages/HomePage.tsx \
+            src/pages/ProfilePage.tsx \
+            src/types/database.ts \
+            vite.config.ts
+
+          git rm -- glimfychat-stage3-community-feed-v2.zip
+
+          python3 - << 'EOF'
+          import subprocess, sys
+
+          expected = {
+            ('A', 'src/features/feed/CommentsSection.tsx'),
+            ('A', 'src/features/feed/CreatePostForm.tsx'),
+            ('A', 'src/features/feed/FeedFilterBar.tsx'),
+            ('A', 'src/features/feed/PostCard.tsx'),
+            ('A', 'src/features/feed/postService.ts'),
+            ('A', 'supabase/migrations/20261226_002_feed_posts_rls.sql'),
+            ('M', 'src/i18n/translations.ts'),
+            ('M', 'src/pages/CreatePage.tsx'),
+            ('M', 'src/pages/HomePage.tsx'),
+            ('M', 'src/pages/ProfilePage.tsx'),
+            ('M', 'src/types/database.ts'),
+            ('M', 'vite.config.ts'),
+            ('D', 'glimfychat-stage3-community-feed-v2.zip'),
+          }
+
+          staged_out = subprocess.check_output(
+            ['git', 'diff', '--cached', '--no-renames', '--name-status'],
+            text=True,
+          ).strip().splitlines()
+
+          actual = set()
+          for line in staged_out:
+            status, path = line.split('\t', 1)
+            actual.add((status, path))
+
+          print('=== Staged diff ===')
+          for status, path in sorted(actual, key=lambda x: (x[0], x[1])):
+            print(f'{status}\t{path}')
+
+          if actual != expected:
+            missing = sorted(expected - actual)
+            extra = sorted(actual - expected)
+            sys.exit(f'ERROR: Staged diff mismatch.\nMissing: {missing}\nUnexpected: {extra}')
+
+          unstaged = subprocess.check_output(
+            ['git', 'diff', '--name-only'],
+            text=True,
+          ).strip()
+          if unstaged:
+            sys.exit(f'ERROR: Unexpected unstaged changes in tracked files:\n{unstaged}')
+
+          print('Verified exact 13 staged paths (6 added, 6 modified, 1 deleted) and 0 unexpected tracked changes.')
+          EOF
+
+      - name: Commit and push Stage 3 Phase 2 files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "feat(feed): add Stage 3 Phase 2 community feed, comments, likes, filters and UX hardening"
+          git push origin main
+          echo "=== Commit summary ==="
+          git show --stat --oneline HEAD
